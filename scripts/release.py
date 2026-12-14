@@ -20,6 +20,7 @@ WORKFLOW = ".github/workflows/ci.yml"
 REQUIRED_JOBS = {
     "Release tooling checks",
     "Swift package checks",
+    "iOS Simulator build",
     "Swift specs (Linux)",
     "SwiftLint",
     "Update-gate model",

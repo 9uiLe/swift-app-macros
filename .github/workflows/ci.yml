@@ -6,9 +6,10 @@ on:
     branches: [master]
   workflow_dispatch:
 
-# Least-privilege default: the build/test jobs only need to read the checkout.
+# actions: write lets actions/cache save toolchains and build products.
 permissions:
   contents: read
+  actions: write
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -36,12 +37,18 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Restore SwiftLint
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: ${{ runner.tool_cache }}/swiftlint-0.65.1
+          key: swiftlint-0.65.1-linux-amd64
+
       - name: Lint Swift sources
-        run: bash scripts/check-swiftlint.sh
+        run: SWIFTLINT_DIR="${RUNNER_TOOL_CACHE}/swiftlint-0.65.1" bash scripts/check-swiftlint.sh
 
   swift-linux:
     name: Swift specs (Linux)
-    # setup-swift 2.4.0 rejects Ubuntu 26.04, and ubuntu-latest is 26.04.
+    # The official 6.4.3 toolchain used below is the Ubuntu 24.04 build.
     runs-on: ubuntu-24.04
     steps:
       - name: Check out repository
@@ -49,10 +56,30 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install Swift
-        uses: swift-actions/setup-swift@7ca6abe6b3b0e8b5421b88be48feee39cbf52c6a # v2.4.0
+      - name: Restore Swift toolchain
+        id: swift-toolchain
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
-          swift-version: "6.4.3"
+          path: ${{ runner.tool_cache }}/swift-6.4.3-ubuntu2404
+          key: swift-6.4.3-ubuntu2404-x64
+
+      - name: Install Swift 6.4.3
+        if: steps.swift-toolchain.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 -o /tmp/swift.tar.gz \
+            https://download.swift.org/swift-6.4.3-release/ubuntu2404/swift-6.4.3-RELEASE/swift-6.4.3-RELEASE-ubuntu24.04.tar.gz
+          mkdir -p "${RUNNER_TOOL_CACHE}/swift-6.4.3-ubuntu2404"
+          tar -xzf /tmp/swift.tar.gz -C "${RUNNER_TOOL_CACHE}/swift-6.4.3-ubuntu2404" --strip-components=1
+
+      - name: Put Swift on PATH
+        run: echo "${RUNNER_TOOL_CACHE}/swift-6.4.3-ubuntu2404/usr/bin" >> "$GITHUB_PATH"
+
+      - name: Restore Swift package build
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: .build
+          key: linux-spm-6.4.3-${{ hashFiles('Package.swift') }}
 
       - name: Show Swift version
         run: swift --version
@@ -69,16 +96,25 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install Java
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq openjdk-21-jre-headless
+      - name: Restore TLC
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: ${{ runner.tool_cache }}/tla2tools-1.7.4.jar
+          key: tla2tools-1.7.4
+
+      - name: Ensure Java
+        run: |
+          if ! command -v java >/dev/null 2>&1; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq openjdk-21-jre-headless
+          fi
 
       - name: Check the equality gate model
-        run: bash scripts/check-equality-gate.sh
+        run: TLA2TOOLS_JAR="${RUNNER_TOOL_CACHE}/tla2tools-1.7.4.jar" bash scripts/check-equality-gate.sh
 
   swift:
     name: Swift package checks
-    # swift-tools-version 6.3 requires Swift 6.3 (Xcode 26.4+); macos-26's
-    # default Xcode satisfies this.
+    # Host tests, including mounted SwiftUI views. swift test builds what it
+    # runs, so a separate swift build would compile the same graph twice.
     runs-on: macos-26
     steps:
       - name: Check out repository
@@ -86,23 +122,44 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Restore Swift package build
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: .build
+          key: macos-spm-${{ hashFiles('Package.swift') }}
+
       - name: Show Swift version
         run: swift --version
-
-      - name: Show Xcode version
-        run: xcodebuild -version
-
-      - name: Build package
-        run: swift build
 
       - name: Test package
         run: swift test
 
-      # Verify the SwiftUI-facing code (EquatableBodyView) also compiles for
-      # iOS, not just the host macOS toolchain. The scheme name derives from
-      # the package name and does not depend on the checkout directory name.
+  ios:
+    name: iOS Simulator build
+    # Same iOS Simulator compile as before, on its own runner so it does not
+    # wait behind the macOS test suite.
+    runs-on: macos-26
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Restore iOS build
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: |
+            DerivedData
+            SourcePackages
+          key: ios-simulator-${{ hashFiles('Package.swift') }}
+
       - name: Build for iOS
         run: |
           xcodebuild build -quiet \
             -scheme swift-app-macros \
-            -destination "generic/platform=iOS Simulator"
+            -destination "generic/platform=iOS Simulator" \
+            -derivedDataPath DerivedData \
+            -clonedSourcePackagesDirPath SourcePackages \
+            CODE_SIGNING_ALLOWED=NO \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            ENABLE_MODULE_VERIFIER=NO

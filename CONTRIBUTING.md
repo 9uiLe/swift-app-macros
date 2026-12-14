@@ -108,10 +108,12 @@ credentials or network access.
 ## Review and merge
 
 The [CI workflow](.github/workflows/ci.yml) runs on PRs and pushes to `master`.
-`Swift package checks`, `Swift specs (Linux)`, `SwiftLint`, `Update-gate model`, and
-`Release tooling checks` all run. This repository has treated `Swift package checks`
-and `Release tooling checks` as required. Add `Swift specs (Linux)`, `SwiftLint`, and
-`Update-gate model` to the required checks when a merge should wait for them. A PR must
+`Swift package checks`, `iOS Simulator build`, `Swift specs (Linux)`, `SwiftLint`,
+`Update-gate model`, and `Release tooling checks` all run. The macOS test suite and
+the iOS Simulator compile run at the same time; neither replaces the other.
+This repository has treated `Swift package checks` and `Release tooling checks` as
+required. Add the other jobs to the required checks when a merge should wait for
+them. A PR must
 be current with its base branch and have resolved review conversations. Required
 approving reviews are set to zero for this solo-maintained repository.
 

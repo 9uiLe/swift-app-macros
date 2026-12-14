@@ -80,7 +80,7 @@ gh auth switch --hostname github.com --user 9uiLe
 
 ### 2. PR をマージする
 
-所有者はリリースノート、互換性情報、依存バージョンを確認する。レビューの会話を解決し、`Swift package checks`、`Swift specs (Linux)`、`SwiftLint`、`Update-gate model`、`Release tooling checks` が成功した PR をマージする。必須承認レビュー数は `0` とする。
+所有者はリリースノート、互換性情報、依存バージョンを確認する。レビューの会話を解決し、`Swift package checks`、`iOS Simulator build`、`Swift specs (Linux)`、`SwiftLint`、`Update-gate model`、`Release tooling checks` が成功した PR をマージする。必須承認レビュー数は `0` とする。
 
 `master` への push によって CI が実行される。公開には、このマージ後のコミットに対する検証結果を使う。
 
@@ -104,7 +104,7 @@ gh auth switch --hostname github.com --user 9uiLe
 | コミット | 完全な SHA で特定でき、`master` の履歴に含まれる |
 | 文書 | CHANGELOG の最新リリースと README の依存バージョンが指定番号に一致する。日付とリリース項目が有効で、`Unreleased` が空である |
 | CI 実行 | 有効な `ci.yml` の、対象リポジトリ・`master`・push イベント・対象 SHA が一致する実行のうち、最新の実行・再実行が成功している |
-| CI ジョブ | その実行に含まれる `Swift package checks`、`Swift specs (Linux)`、`SwiftLint`、`Update-gate model`、`Release tooling checks` が、対象 SHA に対してそれぞれ一つ存在し、すべて成功している |
+| CI ジョブ | その実行に含まれる `Swift package checks`、`iOS Simulator build`、`Swift specs (Linux)`、`SwiftLint`、`Update-gate model`、`Release tooling checks` が、対象 SHA に対してそれぞれ一つ存在し、すべて成功している |
 | 作成済みのタグ | 指定バージョン名の注釈付きタグであり、コミットを直接指す |
 | 作成済みの Release | 指定タグ、対象 SHA、作成者 `9uiLe`、CHANGELOG 本文が一致する。prerelease や添付ファイルがない |
 

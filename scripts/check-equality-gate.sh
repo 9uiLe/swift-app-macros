@@ -12,6 +12,10 @@ if [[ -n "${TLA2TOOLS_JAR:-}" ]]; then
   JAR="$TLA2TOOLS_JAR"
 else
   JAR="$(mktemp)"
+  rm -f "$JAR"
+fi
+if [[ ! -s "$JAR" ]]; then
+  mkdir -p "$(dirname "$JAR")"
   curl -fsSL -o "$JAR" -L "$URL"
 fi
 
