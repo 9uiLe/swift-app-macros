@@ -145,6 +145,8 @@ jobs:
         with:
           persist-credentials: false
 
+      # The Simulator compile is dominated by swift-syntax. This cache keeps
+      # that product when Package.swift is unchanged; a miss still builds it.
       - name: Restore iOS build
         uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
