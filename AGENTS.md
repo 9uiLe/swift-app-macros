@@ -36,6 +36,7 @@
 | [ExpansionPropertySpec.swift](Tests/AppMacrosTests/Spec/ExpansionPropertySpec.swift) | 生成した `==` は比較対象そのもの。除外は比較に出ない。エラーでは何も出さない。同じ入力は同じ結果。二度目の `@Equatable` は拒否する。生成した比較は等価関係である | `swift test --filter ExpansionPropertySpec` |
 | [DecisionShapeSpec.swift](Tests/AppMacrosTests/Spec/DecisionShapeSpec.swift) | `EqualityProof` と `OrdinaryBodyProof` を作れるのは `ExpansionDecision.swift` だけ。マクロ入口は結果の分岐を `default` で受けない | `swift test --filter DecisionShapeSpec` |
 | [EqualityGate.tla](Specs/EqualityGate.tla) | 比較に使う値が同じなら body は再評価されない。比較が変われば再評価され、除外していた値もその時点のものになる | `bash scripts/check-equality-gate.sh` |
+| [proofs/](proofs/) | 格納プロパティが何個でも、比較は等価関係で、危ない分類は常に描き直す。`sorry` / `admit` / `axiom` は禁止 | `cd proofs && lake build` |
 
 `swift test` は上の Swift 仕様をまとめて実行する。CI は pull request ごとに Linux で `swift test` とゲートのモデルを実行する。macOS の描画テストは、マウントした View の再評価だけを受け持つ。モデルが仮定する「`==` が見る項目」を、描画テストで確かめ直さない。
 
@@ -52,3 +53,7 @@ Swift の関数は、型の中の `static func` にする。構造体でも、�
 ```sh
 bash scripts/check-swiftlint.sh
 ```
+
+[decision-cntract-architecture](https://github.com/9uiLe/decision-cntract-architecture) の実装はコピーしない。閉じた結果や、結果ごとに次の操作を分ける、という考え方だけを使う。
+
+Lean の証明に `sorry`、`admit`、`axiom` を書かない。模型の証明であり、マクロ展開のテストの代わりにはならない。説明は [docs/proofs-ja.md](docs/proofs-ja.md)。
