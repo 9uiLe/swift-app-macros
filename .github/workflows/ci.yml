@@ -27,6 +27,41 @@ jobs:
       - name: Test release commands
         run: python3 -m unittest discover -s scripts/tests -v
 
+  swift-linux:
+    name: Swift specs (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Install Swift
+        uses: swift-actions/setup-swift@7ca6abe6b3b0e8b5421b88be48feee39cbf52c6a # v2.4.0
+        with:
+          swift-version: "6.4.3"
+
+      - name: Show Swift version
+        run: swift --version
+
+      - name: Test package
+        run: swift test
+
+  equality-gate:
+    name: Update-gate model
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Install Java
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq openjdk-21-jre-headless
+
+      - name: Check the equality gate model
+        run: bash scripts/check-equality-gate.sh
+
   swift:
     name: Swift package checks
     # swift-tools-version 6.3 requires Swift 6.3 (Xcode 26.4+); macos-26's

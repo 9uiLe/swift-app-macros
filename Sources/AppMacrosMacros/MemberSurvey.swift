@@ -2,22 +2,57 @@ import SwiftDiagnostics
 import SwiftSyntax
 import SwiftSyntaxMacros
 
-struct EquatableProperty {
+struct ComparedInput {
     let identifier: TokenSyntax
     let typeAnnotation: TypeSyntax?
 }
 
-struct EquatableProperties {
-    private(set) var properties: [EquatableProperty] = []
+/// One stored input after classification.
+///
+/// `callerOmitted` counts toward the empty-comparison warning. A closure or a
+/// `@SkipEquatable` value does not invalidate below `.equatable()`, so a
+/// constant `true` comparison would keep a gated view on screen.
+/// SwiftUI-managed wrappers stay out of that warning. `@State` and the other
+/// non-replaceable wrappers invalidate underneath the gate, and comparing their
+/// wrapper storage would read the initializer snapshot rather than the live value.
+enum InputDisposition {
+    case compared(ComparedInput)
+    case callerOmitted
+    /// `parentSwappable` is a `@Binding`, `@Bindable`, or `@ObservedObject`.
+    /// Excluding one of those from a gate can keep the previous subscription
+    /// after the parent replaces the source.
+    case swiftUIManaged(parentSwappable: Bool)
+}
+
+struct MemberSurvey {
+    private(set) var inputs: [InputDisposition] = []
     private(set) var diagnostics: [Diagnostic] = []
     private(set) var hasViewBody = false
     private(set) var hasEquatableBody = false
-    private(set) var hasUnsafeParentInput = false
-    private var hasExcludedInput = false
+
+    var compared: [ComparedInput] {
+        inputs.compactMap { disposition in
+            if case .compared(let input) = disposition { input } else { nil }
+        }
+    }
+
+    var hasCallerOmission: Bool {
+        inputs.contains { if case .callerOmitted = $0 { true } else { false } }
+    }
+
+    var hasUnsafeParentInput: Bool {
+        inputs.contains { disposition in
+            switch disposition {
+            case .callerOmitted: true
+            case .swiftUIManaged(let parentSwappable): parentSwappable
+            case .compared: false
+            }
+        }
+    }
 
     init(declaration: StructDeclSyntax, isBodyView: Bool) {
         inspect(declaration.memberBlock.members, isConditional: false, isBodyView: isBodyView)
-        if properties.isEmpty, hasExcludedInput, diagnostics.isEmpty {
+        if compared.isEmpty, hasCallerOmission, diagnostics.isEmpty {
             diagnose(declaration.structKeyword, .noComparedProperties)
         }
     }
@@ -38,10 +73,8 @@ struct EquatableProperties {
 
     private mutating func inspect(_ variable: VariableDeclSyntax, isConditional: Bool, isBodyView: Bool) {
         let wrappers = variable.attributes.compactMap { $0.as(AttributeSyntax.self) }.map { lastTypeName($0.attributeName) }
-        if !Self.parentOwnedWrappers.isDisjoint(with: wrappers) {
-            hasUnsafeParentInput = true
-        }
-        if isBodyView, !Self.parentOwnedWrappers.isDisjoint(with: wrappers) {
+        let parentSwappable = !Self.parentOwnedWrappers.isDisjoint(with: wrappers)
+        if isBodyView, parentSwappable {
             diagnose(variable, .equatableBodyViewForbiddenDynamicProperty)
         }
         for binding in variable.bindings {
@@ -57,11 +90,16 @@ struct EquatableProperties {
         }
 
         if hasAttribute(named: "SkipEquatable", in: variable.attributes) {
-            hasExcludedInput = hasExcludedInput || variable.bindings.contains(where: isStored)
-            hasUnsafeParentInput = hasUnsafeParentInput || variable.bindings.contains(where: isStored)
+            if variable.bindings.contains(where: isStored) {
+                inputs.append(.callerOmitted)
+            }
+            if parentSwappable {
+                inputs.append(.swiftUIManaged(parentSwappable: true))
+            }
             return
         }
         if !Self.dynamicPropertyWrappers.isDisjoint(with: wrappers) {
+            inputs.append(.swiftUIManaged(parentSwappable: parentSwappable))
             return
         }
 
@@ -75,8 +113,7 @@ struct EquatableProperties {
                 continue
             }
             if isTopLevelFunctionType(binding.typeAnnotation?.type) || hasTopLevelClosureLiteralInitializer(binding) {
-                hasExcludedInput = true
-                hasUnsafeParentInput = true
+                inputs.append(.callerOmitted)
                 continue
             }
             if isConditional {
@@ -84,7 +121,7 @@ struct EquatableProperties {
             } else if containsFunctionType(binding.typeAnnotation?.type) {
                 diagnose(binding, .compositeFunctionType)
             } else {
-                properties.append(EquatableProperty(identifier: identifier, typeAnnotation: binding.typeAnnotation?.type))
+                inputs.append(.compared(ComparedInput(identifier: identifier, typeAnnotation: binding.typeAnnotation?.type)))
             }
         }
         if hasConditionalInput {
@@ -108,7 +145,7 @@ struct EquatableProperties {
         ))
     }
 
-    // Comparing wrappers would sample SwiftUI-managed storage rather than a stable parent input.
+    // Comparing these wrappers would sample SwiftUI-managed storage rather than a stable parent input.
     private static let dynamicPropertyWrappers: Set<String> = [
         "AccessibilityFocusState", "AppStorage", "Bindable", "Binding", "Environment",
         "EnvironmentObject", "FetchRequest", "FocusedBinding", "FocusedObject",
@@ -118,6 +155,5 @@ struct EquatableProperties {
         "UIApplicationDelegateAdaptor", "WKApplicationDelegateAdaptor",
     ]
 
-    // Excluding a replaceable source can retain an old subscription after the parent replaces it.
     private static let parentOwnedWrappers: Set<String> = ["Bindable", "ObservedObject", "Binding"]
 }

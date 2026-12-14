@@ -6,6 +6,31 @@
 Generate equality for Swift structs and use it to suppress SwiftUI view updates
 when parent inputs are equal.
 
+## Purpose
+
+AppMacros decides when a SwiftUI view may skip re-evaluating its body. A
+component editor re-renders a preview every time a token, a label, or an action
+changes. Skipping that work is safe only when the values that determine the
+pixels **and** the action the control will run are unchanged. The library
+generates `==` from those values and, for a view that opts in, installs
+SwiftUI's `.equatable()` gate.
+
+It deliberately does not:
+
+- compare closures, or treat two closures as interchangeable
+- suppress an update when a parent can replace a `@Binding`, `@Bindable`, or
+  `@ObservedObject`, or when a stored child view was explicitly skipped
+- look through typealiases, other extensions, or the module's default actor
+  isolation
+- render SwiftUI, store a gallery, or choose design tokens
+- promise a faster frame; it only promises the gate is installed when the
+  comparison is honest
+
+`@Equatable` on an ordinary struct is the same comparison without a view gate.
+Invalid declarations produce diagnostics and no `==`. The expansion contract,
+the decision model, and the checks that lock them are in
+[the design](docs/design.md) and the [spec guide](docs/specs-ja.md).
+
 The `AppMacros` library provides four APIs:
 
 | API | Purpose |
@@ -117,8 +142,11 @@ swift test
 ```
 
 The suite covers macro expansion, compiled equality, and mounted macOS views.
-CI validates the Swift package, the iOS Simulator build, and release tooling on
-PRs and pushes to `master`. See [CONTRIBUTING.md](CONTRIBUTING.md) for the
+`swift test` also runs the machine-checked specs. The update-gate model is
+`bash scripts/check-equality-gate.sh`. What each spec guarantees is explained
+in [docs/specs-ja.md](docs/specs-ja.md). CI runs the Linux package tests, the
+model, the macOS package and iOS Simulator build, and release tooling on PRs
+and pushes to `master`. See [CONTRIBUTING.md](CONTRIBUTING.md) for the
 development environment, checks, and contribution process.
 
 ## Releases and maintenance

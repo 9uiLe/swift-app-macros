@@ -13,18 +13,14 @@ public struct AutoEquatableViewMacro: MemberMacro, ExtensionMacro {
         guard let declaration = declaration.as(StructDeclSyntax.self),
               EquatableConformances(declaration).contains("View")
         else { return [] }
-        let plan = EquatableExpansionPlan(attribute: node, declaration: declaration)
-        guard plan.isValid else { return [] }
-        if plan.hasUnsafeParentInput {
-            let access = accessModifier(for: declaration)
-            let body: DeclSyntax = """
-            \(raw: access)var body: some View {
-                equatableBody
-            }
-            """
-            return [body]
+        switch decideViewBoundary(expansionFacts(attribute: node, declaration: declaration)) {
+        case .gate(let proof):
+            return [proof.equalityFunction(for: declaration.name.trimmedDescription)]
+        case .ordinary(let proof):
+            return [proof.bodyDeclaration()]
+        case .refuse:
+            return []
         }
-        return [plan.equalityFunction(for: declaration.name.trimmedDescription)]
     }
 
     public static func expansion(
@@ -40,18 +36,17 @@ public struct AutoEquatableViewMacro: MemberMacro, ExtensionMacro {
             context.diagnose(Diagnostic(node: Syntax(declaration), message: EquatableDiagnostic.autoEquatableViewRequiresView))
             return []
         }
-        let plan = EquatableExpansionPlan(attribute: node, declaration: declaration)
-        for diagnostic in plan.diagnostics {
-            if plan.hasUnsafeParentInput,
-               let code = diagnostic.diagMessage as? EquatableDiagnostic,
-               code == .noComparedProperties
-            {
-                continue
-            }
-            context.diagnose(diagnostic)
+        switch decideViewBoundary(expansionFacts(attribute: node, declaration: declaration)) {
+        case .gate(let proof):
+            proof.diagnostics.forEach(context.diagnose)
+            let bodyConformance = try ExtensionDeclSyntax("extension \(type.trimmed): @MainActor EquatableBodyView {}")
+            return [bodyConformance] + (try proof.extensions(for: type))
+        case .ordinary(let proof):
+            proof.diagnostics.forEach(context.diagnose)
+            return []
+        case .refuse(let refusal):
+            refusal.diagnostics.forEach(context.diagnose)
+            return []
         }
-        guard plan.isValid, !plan.hasUnsafeParentInput else { return [] }
-        let bodyConformance = try ExtensionDeclSyntax("extension \(type.trimmed): @MainActor EquatableBodyView {}")
-        return [bodyConformance] + (try plan.extensions(for: type))
     }
 }

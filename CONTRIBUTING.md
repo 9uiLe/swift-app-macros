@@ -83,6 +83,20 @@ Run the release tooling tests:
 python3 -m unittest discover -s scripts/tests -v
 ```
 
+Run the machine-checked specs. The Swift specs are part of `swift test`.
+The update-gate model needs Java and network access to fetch the TLC jar
+on first run:
+
+```sh
+swift test --filter DiagnosticCatalogSpec
+swift test --filter ExpansionPropertySpec
+swift test --filter DecisionShapeSpec
+bash scripts/check-equality-gate.sh
+```
+
+What each spec guarantees, in everyday language, is [docs/specs-ja.md](docs/specs-ja.md).
+[AGENTS.md](AGENTS.md) tells future changes which spec owns which claim.
+
 Release tests use temporary Git repositories and simulated GitHub responses.
 They verify preparation, publication conditions, and recovery without GitHub
 credentials or network access.
@@ -90,7 +104,10 @@ credentials or network access.
 ## Review and merge
 
 The [CI workflow](.github/workflows/ci.yml) runs on PRs and pushes to `master`.
-Both `Swift package checks` and `Release tooling checks` are required. A PR must
+`Swift package checks`, `Swift specs (Linux)`, `Update-gate model`, and
+`Release tooling checks` all run. This repository has treated `Swift package checks`
+and `Release tooling checks` as required. Add `Swift specs (Linux)` and
+`Update-gate model` to the required checks when a merge should wait for them. A PR must
 be current with its base branch and have resolved review conversations. Required
 approving reviews are set to zero for this solo-maintained repository.
 

@@ -9,7 +9,8 @@ AppMacros は、格納プロパティから `Equatable` 準拠を生成し、Swi
 | ページ | 内容 |
 | --- | --- |
 | [利用ガイド](adoption.md) | API の選択、描画入力、コールバック、状態の所有、利用条件 |
-| [設計概要](design.md) | API の役割、比較の契約、実装とテストの構成 |
+| [設計概要](design.md) | 目的、やらないこと、判断の結果、API の契約 |
+| [仕様の説明](specs-ja.md) | 機械が確かめる約束を、日常の言葉と実行方法で説明する |
 | [`@Equatable`](equatable.md) | 隔離と配置、比較対象、型パラメーター、診断 |
 | [`@SkipEquatable`](skip-equatable.md) | プロパティの除外と利用者が満たす条件 |
 | [`EquatableBodyView`](equatable-body-view.md) | 比較境界を持つ View の定義と状態の扱い |

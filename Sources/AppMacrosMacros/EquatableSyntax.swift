@@ -137,7 +137,7 @@ func accessModifier(for structDecl: StructDeclSyntax) -> String {
 
 func genericWhereClause(
     for structDecl: StructDeclSyntax,
-    properties: [EquatableProperty],
+    compared: [ComparedInput],
 ) -> String {
     guard let genericParameterClause = structDecl.genericParameterClause else {
         return ""
@@ -149,7 +149,7 @@ func genericWhereClause(
     }
 
     var usedParameterNames = Set<String>()
-    for property in properties {
+    for property in compared {
         guard let typeAnnotation = property.typeAnnotation else {
             continue
         }

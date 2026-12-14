@@ -25,3 +25,18 @@
 - 公開 API の `///` ドキュメントコメント(DocC)は利用者向けの API 契約であり、この規則の削除対象ではない。ただし実装の How 説明に寄っている場合は、契約(保証・制約・注意点)中心に書き直す
 - テスト名は「満たすべき振る舞い」が文として読めるように書く。実装の詳細ではなく観察可能な振る舞いを宣言する
 - コミットメッセージ本文には Why を書く。変更内容の列挙(What/How)は diff とテストが語るので書かない
+
+## 機械が確かめる仕様
+
+公開契約の概要は [docs/design.md](docs/design.md)。各仕様が何を保証するかと実行方法は [docs/specs-ja.md](docs/specs-ja.md)。仕様を弱めて実装に合わせない。契約を変えるときだけ仕様を変え、その理由をコミットメッセージに書く。
+
+| 仕様 | 保証の持ち主 | 実行 |
+| --- | --- | --- |
+| [DiagnosticCatalogSpec.swift](Tests/AppMacrosTests/Spec/DiagnosticCatalogSpec.swift) | 診断ごとに、それを出す入力がある。エラーでは `==` も準拠も出さない | `swift test --filter DiagnosticCatalogSpec` |
+| [ExpansionPropertySpec.swift](Tests/AppMacrosTests/Spec/ExpansionPropertySpec.swift) | 生成した `==` は比較対象そのもの。除外は比較に出ない。エラーでは何も出さない。同じ入力は同じ結果。二度目の `@Equatable` は拒否する。生成した比較は等価関係である | `swift test --filter ExpansionPropertySpec` |
+| [DecisionShapeSpec.swift](Tests/AppMacrosTests/Spec/DecisionShapeSpec.swift) | `EqualityProof` と `OrdinaryBodyProof` を作れるのは `ExpansionDecision.swift` だけ。マクロ入口は結果の分岐を `default` で受けない | `swift test --filter DecisionShapeSpec` |
+| [EqualityGate.tla](Specs/EqualityGate.tla) | 比較に使う値が同じなら body は再評価されない。比較が変われば再評価され、除外していた値もその時点のものになる | `bash scripts/check-equality-gate.sh` |
+
+`swift test` は上の Swift 仕様をまとめて実行する。CI は pull request ごとに Linux で `swift test` とゲートのモデルを実行する。macOS の描画テストは、マウントした View の再評価だけを受け持つ。モデルが仮定する「`==` が見る項目」を、描画テストで確かめ直さない。
+
+入口の `switch` に `default` を足さない。`hasUnsafeParentInput` をマクロ入口で分岐に使わない。危険な親入力は `ViewBoundaryOutcome.ordinary` として扱う。
