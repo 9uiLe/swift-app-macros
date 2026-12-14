@@ -5,7 +5,7 @@ import Testing
 struct DecisionShapeSpec {
     @Test
     func `only the decision file can construct an equality or ordinary-body proof`() throws {
-        let root = repositoryRoot()
+        let root = SpecSources.repositoryRoot()
         let directory = root.appendingPathComponent("Sources/AppMacrosMacros")
         let files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "swift" }
@@ -25,7 +25,7 @@ struct DecisionShapeSpec {
 
     @Test
     func `macro roles switch on every outcome and do not use a default case`() throws {
-        let root = repositoryRoot()
+        let root = SpecSources.repositoryRoot()
         let equatable = try String(
             contentsOf: root.appendingPathComponent("Sources/AppMacrosMacros/EquatableMacro.swift"),
             encoding: .utf8,
@@ -46,10 +46,12 @@ struct DecisionShapeSpec {
     }
 }
 
-private func repositoryRoot() -> URL {
-    URL(fileURLWithPath: #filePath)
-        .deletingLastPathComponent()
-        .deletingLastPathComponent()
-        .deletingLastPathComponent()
-        .deletingLastPathComponent()
+private enum SpecSources {
+    static func repositoryRoot() -> URL {
+        URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+    }
 }

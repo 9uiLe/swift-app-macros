@@ -65,14 +65,14 @@ struct MemberSurvey {
                         inspect(nested, isConditional: true, isBodyView: isBodyView)
                     }
                 }
-            } else if let variable = member.decl.as(VariableDeclSyntax.self), !isStaticClassOrLazy(variable) {
+            } else if let variable = member.decl.as(VariableDeclSyntax.self), !EquatableSyntax.isStaticClassOrLazy(variable) {
                 inspect(variable, isConditional: isConditional, isBodyView: isBodyView)
             }
         }
     }
 
     private mutating func inspect(_ variable: VariableDeclSyntax, isConditional: Bool, isBodyView: Bool) {
-        let wrappers = variable.attributes.compactMap { $0.as(AttributeSyntax.self) }.map { lastTypeName($0.attributeName) }
+        let wrappers = variable.attributes.compactMap { $0.as(AttributeSyntax.self) }.map { EquatableSyntax.lastTypeName($0.attributeName) }
         let parentSwappable = !Self.parentOwnedWrappers.isDisjoint(with: wrappers)
         if isBodyView, parentSwappable {
             diagnose(variable, .equatableBodyViewForbiddenDynamicProperty)
@@ -80,17 +80,17 @@ struct MemberSurvey {
         for binding in variable.bindings {
             let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text
             if name == "body" {
-                hasViewBody = hasViewBody || isViewBodyType(binding.typeAnnotation?.type)
+                hasViewBody = hasViewBody || EquatableSyntax.isViewBodyType(binding.typeAnnotation?.type)
                 if isBodyView {
                     diagnoseBody(variable, binding: binding)
                 }
             } else if name == "equatableBody" {
-                hasEquatableBody = hasEquatableBody || isViewBodyType(binding.typeAnnotation?.type)
+                hasEquatableBody = hasEquatableBody || EquatableSyntax.isViewBodyType(binding.typeAnnotation?.type)
             }
         }
 
-        if hasAttribute(named: "SkipEquatable", in: variable.attributes) {
-            if variable.bindings.contains(where: isStored) {
+        if EquatableSyntax.hasAttribute(named: "SkipEquatable", in: variable.attributes) {
+            if variable.bindings.contains(where: EquatableSyntax.isStored) {
                 inputs.append(.callerOmitted)
             }
             if parentSwappable {
@@ -104,21 +104,21 @@ struct MemberSurvey {
         }
 
         var hasConditionalInput = false
-        for binding in variable.bindings where isStored(binding) {
+        for binding in variable.bindings where EquatableSyntax.isStored(binding) {
             guard let identifier = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier else {
                 diagnose(binding.pattern, .unsupportedPattern)
                 continue
             }
-            if identifier.text == "body", isViewBodyType(binding.typeAnnotation?.type) {
+            if identifier.text == "body", EquatableSyntax.isViewBodyType(binding.typeAnnotation?.type) {
                 continue
             }
-            if isTopLevelFunctionType(binding.typeAnnotation?.type) || hasTopLevelClosureLiteralInitializer(binding) {
+            if EquatableSyntax.isTopLevelFunctionType(binding.typeAnnotation?.type) || EquatableSyntax.hasTopLevelClosureLiteralInitializer(binding) {
                 inputs.append(.callerOmitted)
                 continue
             }
             if isConditional {
                 hasConditionalInput = true
-            } else if containsFunctionType(binding.typeAnnotation?.type) {
+            } else if EquatableSyntax.containsFunctionType(binding.typeAnnotation?.type) {
                 diagnose(binding, .compositeFunctionType)
             } else {
                 inputs.append(.compared(ComparedInput(identifier: identifier, typeAnnotation: binding.typeAnnotation?.type)))

@@ -21,6 +21,7 @@ REQUIRED_JOBS = {
     "Release tooling checks",
     "Swift package checks",
     "Swift specs (Linux)",
+    "SwiftLint",
     "Update-gate model",
 }
 REMOTE = f"https://github.com/{REPOSITORY}.git"

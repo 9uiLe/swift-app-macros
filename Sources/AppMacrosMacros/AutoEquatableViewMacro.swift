@@ -13,7 +13,7 @@ public struct AutoEquatableViewMacro: MemberMacro, ExtensionMacro {
         guard let declaration = declaration.as(StructDeclSyntax.self),
               EquatableConformances(declaration).contains("View")
         else { return [] }
-        switch decideViewBoundary(expansionFacts(attribute: node, declaration: declaration)) {
+        switch ExpansionDecision.decideViewBoundary(ExpansionDecision.facts(attribute: node, declaration: declaration)) {
         case .gate(let proof):
             return [proof.equalityFunction(for: declaration.name.trimmedDescription)]
         case .ordinary(let proof):
@@ -36,7 +36,7 @@ public struct AutoEquatableViewMacro: MemberMacro, ExtensionMacro {
             context.diagnose(Diagnostic(node: Syntax(declaration), message: EquatableDiagnostic.autoEquatableViewRequiresView))
             return []
         }
-        switch decideViewBoundary(expansionFacts(attribute: node, declaration: declaration)) {
+        switch ExpansionDecision.decideViewBoundary(ExpansionDecision.facts(attribute: node, declaration: declaration)) {
         case .gate(let proof):
             proof.diagnostics.forEach(context.diagnose)
             let bodyConformance = try ExtensionDeclSyntax("extension \(type.trimmed): @MainActor EquatableBodyView {}")

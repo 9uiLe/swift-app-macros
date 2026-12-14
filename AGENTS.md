@@ -40,3 +40,15 @@
 `swift test` は上の Swift 仕様をまとめて実行する。CI は pull request ごとに Linux で `swift test` とゲートのモデルを実行する。macOS の描画テストは、マウントした View の再評価だけを受け持つ。モデルが仮定する「`==` が見る項目」を、描画テストで確かめ直さない。
 
 入口の `switch` に `default` を足さない。`hasUnsafeParentInput` をマクロ入口で分岐に使わない。危険な親入力は `ViewBoundaryOutcome.ordinary` として扱う。
+
+## ファイル先頭の関数は書かない
+
+Swift の関数は、型の中の `static func` にする。構造体でも、ケースのない enum でもよい。ファイルの先頭に置く `func`、`private func`、`public func` は書かない。ソース、マクロ実装、テスト、仕様の補助コード、すべて同じである。
+
+演算子の宣言（`infix operator` など）はこの禁止の対象ではない。型の中にあるメソッドも対象ではない。
+
+この規則は [.swiftlint.yml](.swiftlint.yml) の `no_top_level_free_function` がエラーにする。行頭の `func` だけを見るので、インデントされたメソッドや、文字列・コメントの中の `func` は拾わない。CI の `SwiftLint` ジョブが pull request ごとに実行し、違反があると失敗する。
+
+```sh
+bash scripts/check-swiftlint.sh
+```

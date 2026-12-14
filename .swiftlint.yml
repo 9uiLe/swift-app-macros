@@ -1,0 +1,28 @@
+# This file enables one rule. The default SwiftLint suite stays off so a
+# violation of this rule is the only lint failure.
+only_rules:
+  - custom_rules
+
+excluded:
+  - .build
+  - .swiftpm
+
+custom_rules:
+  no_top_level_free_function:
+    name: "No top-level free functions"
+    included: ".*\\.swift$"
+    # ^ matches column 0. Methods live inside a type and are indented, so they
+    # do not match. `infix operator` / `prefix operator` / `postfix operator`
+    # declarations do not use the func keyword. Excluded kinds drop a func
+    # token that appears only inside a string or a comment.
+    regex: '(?m)^(?:@[A-Za-z_][A-Za-z0-9_]*(?:\([^)\n]*\))?\s+)*(?:(?:public|open|internal|fileprivate|private|package)\s+)?(?:(?:static|class|mutating|nonmutating|override|final|infix|prefix|postfix|nonisolated|isolated|consuming|borrowing|convenience|required|dynamic)\s+)*func\b'
+    excluded_match_kinds:
+      - comment
+      - comment.mark
+      - comment.url
+      - doccomment
+      - doccomment.field
+      - string
+      - string_interpolation_anchor
+    message: "Do not declare a free function. Put it in a struct or enum as a static method."
+    severity: error

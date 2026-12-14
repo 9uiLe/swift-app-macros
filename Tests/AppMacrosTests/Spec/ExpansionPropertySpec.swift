@@ -8,10 +8,10 @@ import Testing
 struct ExpansionPropertySpec {
     @Test
     func `generated equality matches the compared projection and errors emit nothing`() throws {
-        for fragment in contractFragments(seed: 0xE918, randomCount: 48) {
+        for fragment in ExpansionSamples.contractFragments(seed: 0xE918, randomCount: 48) {
             let source = fragment.source
-            let result = try expandSpec(source, macro: fragment.macro)
-            let again = try expandSpec(source, macro: fragment.macro)
+            let result = try SpecHarness.expand(source, macro: fragment.macro)
+            let again = try SpecHarness.expand(source, macro: fragment.macro)
             #expect((source, result.text, result.messages) == (source, again.text, again.messages))
 
             let expected = fragment.expectation
@@ -24,10 +24,10 @@ struct ExpansionPropertySpec {
                 #expect(!result.text.contains("EquatableBodyView"))
             case .equality(let compared, let warning, let addsBodyView):
                 let warningMessages = warning.map { [$0] } ?? []
-                let names = comparedNames(in: result.text)
+                let names = SpecHarness.comparedNames(in: result.text)
                 #expect((source, result.messages, names, result.text.contains("EquatableBodyView"), result.text.contains("var body"))
                     == (source, warningMessages, compared, addsBodyView, false))
-                try assertEquivalence(source: source, compared: compared, stored: fragment.storedNames)
+                try ExpansionSamples.assertEquivalence(source: source, compared: compared, stored: fragment.storedNames)
             }
         }
     }
@@ -43,7 +43,7 @@ struct ExpansionPropertySpec {
             }
         }
         """
-        let result = try expandSpec(source, macro: .equatable)
+        let result = try SpecHarness.expand(source, macro: .equatable)
         #expect(result.messages == [EquatableDiagnostic.existingEquality.message])
         #expect(!result.producedDeclarations)
     }
@@ -182,49 +182,91 @@ extension ContractFragment.Field {
     }
 }
 
-private func contractFragments(seed: UInt64, randomCount: Int) -> [ContractFragment] {
-    let fixed: [ContractFragment] = [
-        .equatable([]),
-        .equatable([.plain("f0"), .plain("f1")]),
-        .equatable([.plain("f0"), .closure("f1"), .plain("f2")]),
-        .equatable([.state("f0")]),
-        .equatable([.closure("f0")]),
-        .equatable([.binding("f0"), .plain("f1")]),
-        .equatable([.skipped("f0"), .plain("f1")]),
-        .equatable([.conditional("f0"), .plain("f1")]),
-        .equatable([.composite("f0"), .plain("f1")]),
-        .equatable([.plain("f0"), .conditional("f1"), .composite("f2")]),
-        .auto([]),
-        .auto([.plain("f0"), .state("f1")]),
-        .auto([.state("f0")]),
-        .auto([.plain("f0"), .closure("f1")]),
-        .auto([.binding("f0"), .plain("f1")]),
-        .auto([.skipped("f0")]),
-        .auto([.closure("f0")]),
-        .auto([.conditional("f0"), .plain("f1")]),
-        .auto([.composite("f0")]),
-    ]
-    var rng = SplitMix64(state: seed)
-    let kinds = 7
-    var random: [ContractFragment] = []
-    for index in 0..<randomCount {
-        let count = rng.int(6)
-        var fields: [ContractFragment.Field] = []
-        for fieldIndex in 0..<count {
-            let name = "f\(fieldIndex)"
-            switch rng.int(kinds) {
-            case 0: fields.append(.plain(name))
-            case 1: fields.append(.closure(name))
-            case 2: fields.append(.composite(name))
-            case 3: fields.append(.state(name))
-            case 4: fields.append(.binding(name))
-            case 5: fields.append(.skipped(name))
-            default: fields.append(.conditional(name))
+private enum ExpansionSamples {
+    static func contractFragments(seed: UInt64, randomCount: Int) -> [ContractFragment] {
+        let fixed: [ContractFragment] = [
+            .equatable([]),
+            .equatable([.plain("f0"), .plain("f1")]),
+            .equatable([.plain("f0"), .closure("f1"), .plain("f2")]),
+            .equatable([.state("f0")]),
+            .equatable([.closure("f0")]),
+            .equatable([.binding("f0"), .plain("f1")]),
+            .equatable([.skipped("f0"), .plain("f1")]),
+            .equatable([.conditional("f0"), .plain("f1")]),
+            .equatable([.composite("f0"), .plain("f1")]),
+            .equatable([.plain("f0"), .conditional("f1"), .composite("f2")]),
+            .auto([]),
+            .auto([.plain("f0"), .state("f1")]),
+            .auto([.state("f0")]),
+            .auto([.plain("f0"), .closure("f1")]),
+            .auto([.binding("f0"), .plain("f1")]),
+            .auto([.skipped("f0")]),
+            .auto([.closure("f0")]),
+            .auto([.conditional("f0"), .plain("f1")]),
+            .auto([.composite("f0")]),
+        ]
+        var rng = SplitMix64(state: seed)
+        let kinds = 7
+        var random: [ContractFragment] = []
+        for index in 0..<randomCount {
+            let count = rng.int(6)
+            var fields: [ContractFragment.Field] = []
+            for fieldIndex in 0..<count {
+                let name = "f\(fieldIndex)"
+                switch rng.int(kinds) {
+                case 0: fields.append(.plain(name))
+                case 1: fields.append(.closure(name))
+                case 2: fields.append(.composite(name))
+                case 3: fields.append(.state(name))
+                case 4: fields.append(.binding(name))
+                case 5: fields.append(.skipped(name))
+                default: fields.append(.conditional(name))
+                }
+            }
+            random.append(index.isMultiple(of: 2) ? .equatable(fields) : .auto(fields))
+        }
+        return fixed + random
+    }
+
+    static func assertEquivalence(source: String, compared: [String], stored: [String]) throws {
+        var rng = SplitMix64(state: 0x51EC)
+        let samples = (0..<12).map { _ in assignment(stored, rng: &rng) }
+        for sample in samples {
+            #expect(equal(sample, sample, compared: compared), "\(source)")
+        }
+        if samples.count >= 3 {
+            let first = samples[0]
+            let second = samples[1]
+            let third = samples[2]
+            #expect(equal(first, second, compared: compared) == equal(second, first, compared: compared))
+            if equal(first, second, compared: compared), equal(second, third, compared: compared) {
+                #expect(equal(first, third, compared: compared), "\(source)")
             }
         }
-        random.append(index.isMultiple(of: 2) ? .equatable(fields) : .auto(fields))
+        guard let probe = samples.first else { return }
+        for name in compared {
+            var changed = probe
+            changed[name] = (probe[name] ?? 0) &+ 1
+            #expect(!equal(probe, changed, compared: compared), "\(source) field \(name)")
+        }
+        for name in stored where !compared.contains(name) {
+            var changed = probe
+            changed[name] = (probe[name] ?? 0) &+ 1
+            #expect(equal(probe, changed, compared: compared), "\(source) ignored \(name)")
+        }
     }
-    return fixed + random
+
+    static func assignment(_ names: [String], rng: inout SplitMix64) -> [String: Int] {
+        var values: [String: Int] = [:]
+        for name in names {
+            values[name] = rng.int(4)
+        }
+        return values
+    }
+
+    static func equal(_ lhs: [String: Int], _ rhs: [String: Int], compared: [String]) -> Bool {
+        compared.allSatisfy { lhs[$0] == rhs[$0] }
+    }
 }
 
 private struct SplitMix64 {
@@ -243,42 +285,3 @@ private struct SplitMix64 {
     }
 }
 
-private func assertEquivalence(source: String, compared: [String], stored: [String]) throws {
-    var rng = SplitMix64(state: 0x51EC)
-    let samples = (0..<12).map { _ in assignment(stored, rng: &rng) }
-    for sample in samples {
-        #expect(equal(sample, sample, compared: compared), "\(source)")
-    }
-    if samples.count >= 3 {
-        let first = samples[0]
-        let second = samples[1]
-        let third = samples[2]
-        #expect(equal(first, second, compared: compared) == equal(second, first, compared: compared))
-        if equal(first, second, compared: compared), equal(second, third, compared: compared) {
-            #expect(equal(first, third, compared: compared), "\(source)")
-        }
-    }
-    guard let probe = samples.first else { return }
-    for name in compared {
-        var changed = probe
-        changed[name] = (probe[name] ?? 0) &+ 1
-        #expect(!equal(probe, changed, compared: compared), "\(source) field \(name)")
-    }
-    for name in stored where !compared.contains(name) {
-        var changed = probe
-        changed[name] = (probe[name] ?? 0) &+ 1
-        #expect(equal(probe, changed, compared: compared), "\(source) ignored \(name)")
-    }
-}
-
-private func assignment(_ names: [String], rng: inout SplitMix64) -> [String: Int] {
-    var values: [String: Int] = [:]
-    for name in names {
-        values[name] = rng.int(4)
-    }
-    return values
-}
-
-private func equal(_ lhs: [String: Int], _ rhs: [String: Int], compared: [String]) -> Bool {
-    compared.allSatisfy { lhs[$0] == rhs[$0] }
-}

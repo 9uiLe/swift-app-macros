@@ -21,8 +21,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Where SwiftUI is unavailable, `EquatableBodyView` is an empty protocol so
   the `@AutoEquatableView` declaration still compiles. It does not gate
   updates. iOS and macOS builds keep the SwiftUI view.
-- Publishing a release now also requires the `Swift specs (Linux)` and
-  `Update-gate model` CI jobs to succeed for that commit.
+- Publishing a release now also requires the `Swift specs (Linux)`,
+  `SwiftLint`, and `Update-gate model` CI jobs to succeed for that commit.
+- Swift functions live on a type as `static func`. A top-level free function
+  fails SwiftLint.
 
 ## [0.4.0] - 2026-10-04
 

@@ -12,7 +12,7 @@ public struct EquatableMacro: MemberMacro, ExtensionMacro {
         guard let declaration = declaration.as(StructDeclSyntax.self) else {
             return []
         }
-        switch decideEquatable(expansionFacts(attribute: node, declaration: declaration)) {
+        switch ExpansionDecision.decideEquatable(ExpansionDecision.facts(attribute: node, declaration: declaration)) {
         case .emit(let proof):
             guard proof.placement == .member else { return [] }
             return [proof.equalityFunction(for: declaration.name.trimmedDescription)]
@@ -33,7 +33,7 @@ public struct EquatableMacro: MemberMacro, ExtensionMacro {
             return []
         }
         // Both macro roles run independently; emitting diagnostics here avoids duplicates.
-        switch decideEquatable(expansionFacts(attribute: node, declaration: declaration)) {
+        switch ExpansionDecision.decideEquatable(ExpansionDecision.facts(attribute: node, declaration: declaration)) {
         case .emit(let proof):
             proof.diagnostics.forEach(context.diagnose)
             return try proof.extensions(for: type)

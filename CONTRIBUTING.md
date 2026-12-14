@@ -92,7 +92,11 @@ swift test --filter DiagnosticCatalogSpec
 swift test --filter ExpansionPropertySpec
 swift test --filter DecisionShapeSpec
 bash scripts/check-equality-gate.sh
+bash scripts/check-swiftlint.sh
 ```
+
+SwiftLint errors on a top-level free function. Methods and operator declarations
+(`infix operator` and the like) are not free functions. See [AGENTS.md](AGENTS.md).
 
 What each spec guarantees, in everyday language, is [docs/specs-ja.md](docs/specs-ja.md).
 [AGENTS.md](AGENTS.md) tells future changes which spec owns which claim.
@@ -104,9 +108,9 @@ credentials or network access.
 ## Review and merge
 
 The [CI workflow](.github/workflows/ci.yml) runs on PRs and pushes to `master`.
-`Swift package checks`, `Swift specs (Linux)`, `Update-gate model`, and
+`Swift package checks`, `Swift specs (Linux)`, `SwiftLint`, `Update-gate model`, and
 `Release tooling checks` all run. This repository has treated `Swift package checks`
-and `Release tooling checks` as required. Add `Swift specs (Linux)` and
+and `Release tooling checks` as required. Add `Swift specs (Linux)`, `SwiftLint`, and
 `Update-gate model` to the required checks when a merge should wait for them. A PR must
 be current with its base branch and have resolved review conversations. Required
 approving reviews are set to zero for this solo-maintained repository.

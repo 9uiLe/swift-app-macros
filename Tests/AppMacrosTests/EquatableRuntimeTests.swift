@@ -19,7 +19,7 @@ struct EquatableRuntimeTests {
 
     @Test
     func `custom actor equality is callable on that actor`() async {
-        #expect(await compareRenderData())
+        #expect(await RenderActorChecks.compareRenderData())
     }
 
     @Test
@@ -119,8 +119,10 @@ private struct RenderData {
 }
 
 @RenderActor
-private func compareRenderData() -> Bool {
-    RenderData(value: 1) == RenderData(value: 1)
+private enum RenderActorChecks {
+    static func compareRenderData() -> Bool {
+        RenderData(value: 1) == RenderData(value: 1)
+    }
 }
 
 @Equatable

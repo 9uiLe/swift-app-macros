@@ -24,7 +24,7 @@ struct DiagnosticCatalogSpec {
         #if canImport(AppMacrosMacros)
             for diagnostic in EquatableDiagnostic.allCases {
                 let fixture = try fixture(for: diagnostic)
-                let result = try expandSpec(fixture.source, macro: fixture.macro)
+                let result = try SpecHarness.expand(fixture.source, macro: fixture.macro)
                 #expect((diagnostic.rawValue, result.messages.contains(diagnostic.message), result.producedDeclarations)
                     == (diagnostic.rawValue, true, fixture.emitsDeclarations))
             }
@@ -40,7 +40,7 @@ struct DiagnosticCatalogSpec {
             var body: some View { EmptyView() }
         }
         """
-        let result = try expandSpec(source, macro: .equatable)
+        let result = try SpecHarness.expand(source, macro: .equatable)
         #expect(result.messages == [
             "@Equatable requires `@MainActor Equatable` to match the generated equality; annotate this conformance explicitly",
         ])

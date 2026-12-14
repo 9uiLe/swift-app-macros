@@ -52,82 +52,84 @@ enum SpecHarnessError: Error, CustomStringConvertible {
     }
 }
 
-func expandSpec(_ source: String, macro: SpecMacro) throws -> SpecExpansion {
+enum SpecHarness {
+    static func expand(_ source: String, macro: SpecMacro) throws -> SpecExpansion {
+        #if canImport(AppMacrosMacros)
+            let file = Parser.parse(source: source)
+            for statement in file.statements {
+                if let decl = statement.item.as(StructDeclSyntax.self) {
+                    return try expandGroup(decl, name: decl.name.text, macro: macro)
+                }
+                if let decl = statement.item.as(ClassDeclSyntax.self) {
+                    return try expandGroup(decl, name: decl.name.text, macro: macro)
+                }
+                if let decl = statement.item.as(EnumDeclSyntax.self) {
+                    return try expandGroup(decl, name: decl.name.text, macro: macro)
+                }
+                if let decl = statement.item.as(ActorDeclSyntax.self) {
+                    return try expandGroup(decl, name: decl.name.text, macro: macro)
+                }
+            }
+            throw SpecHarnessError.noDeclaration
+        #else
+            throw SpecHarnessError.macroModuleUnavailable
+        #endif
+    }
+
     #if canImport(AppMacrosMacros)
-        let file = Parser.parse(source: source)
-        for statement in file.statements {
-            if let decl = statement.item.as(StructDeclSyntax.self) {
-                return try expand(decl, name: decl.name.text, macro: macro)
+        private static func expandGroup(
+            _ group: some DeclGroupSyntax,
+            name: String,
+            macro: SpecMacro,
+        ) throws -> SpecExpansion {
+            guard let attribute = group.attributes.compactMap({ $0.as(AttributeSyntax.self) }).first(where: {
+                $0.attributeName.trimmedDescription == macro.attributeName
+            }) else {
+                throw SpecHarnessError.noAttribute(macro.attributeName)
             }
-            if let decl = statement.item.as(ClassDeclSyntax.self) {
-                return try expand(decl, name: decl.name.text, macro: macro)
-            }
-            if let decl = statement.item.as(EnumDeclSyntax.self) {
-                return try expand(decl, name: decl.name.text, macro: macro)
-            }
-            if let decl = statement.item.as(ActorDeclSyntax.self) {
-                return try expand(decl, name: decl.name.text, macro: macro)
+            let context = BasicMacroExpansionContext()
+            let type = IdentifierTypeSyntax(name: .identifier(name))
+            switch macro {
+            case .equatable:
+                let members = try EquatableMacro.expansion(
+                    of: attribute, providingMembersOf: group, conformingTo: [], in: context,
+                )
+                let extensions = try EquatableMacro.expansion(
+                    of: attribute, attachedTo: group, providingExtensionsOf: type, conformingTo: [], in: context,
+                )
+                return SpecExpansion(members: members, extensions: extensions, diagnostics: context.diagnostics)
+            case .autoEquatableView:
+                let members = try AutoEquatableViewMacro.expansion(
+                    of: attribute, providingMembersOf: group, conformingTo: [], in: context,
+                )
+                let extensions = try AutoEquatableViewMacro.expansion(
+                    of: attribute, attachedTo: group, providingExtensionsOf: type, conformingTo: [], in: context,
+                )
+                return SpecExpansion(members: members, extensions: extensions, diagnostics: context.diagnostics)
             }
         }
-        throw SpecHarnessError.noDeclaration
-    #else
-        throw SpecHarnessError.macroModuleUnavailable
     #endif
-}
 
-#if canImport(AppMacrosMacros)
-    private func expand(
-        _ group: some DeclGroupSyntax,
-        name: String,
-        macro: SpecMacro,
-    ) throws -> SpecExpansion {
-        guard let attribute = group.attributes.compactMap({ $0.as(AttributeSyntax.self) }).first(where: {
-            $0.attributeName.trimmedDescription == macro.attributeName
-        }) else {
-            throw SpecHarnessError.noAttribute(macro.attributeName)
+    static func comparedNames(in generated: String) -> [String]? {
+        guard let returnRange = generated.range(of: "return ") else {
+            return generated.isEmpty ? [] : nil
         }
-        let context = BasicMacroExpansionContext()
-        let type = IdentifierTypeSyntax(name: .identifier(name))
-        switch macro {
-        case .equatable:
-            let members = try EquatableMacro.expansion(
-                of: attribute, providingMembersOf: group, conformingTo: [], in: context,
-            )
-            let extensions = try EquatableMacro.expansion(
-                of: attribute, attachedTo: group, providingExtensionsOf: type, conformingTo: [], in: context,
-            )
-            return SpecExpansion(members: members, extensions: extensions, diagnostics: context.diagnostics)
-        case .autoEquatableView:
-            let members = try AutoEquatableViewMacro.expansion(
-                of: attribute, providingMembersOf: group, conformingTo: [], in: context,
-            )
-            let extensions = try AutoEquatableViewMacro.expansion(
-                of: attribute, attachedTo: group, providingExtensionsOf: type, conformingTo: [], in: context,
-            )
-            return SpecExpansion(members: members, extensions: extensions, diagnostics: context.diagnostics)
+        let remainder = generated[returnRange.upperBound...]
+        let line = remainder.prefix { $0 != "\n" }
+        let text = line.trimmingCharacters(in: .whitespaces)
+        if text == "true" {
+            return []
         }
+        var names: [String] = []
+        for part in text.split(separator: "&&") {
+            let pieces = part.split(separator: " ").map(String.init)
+            guard pieces.count == 3, pieces[1] == "==",
+                  pieces[0].hasPrefix("lhs."), pieces[2].hasPrefix("rhs."),
+                  pieces[0].dropFirst(4) == pieces[2].dropFirst(4)
+            else { return nil }
+            names.append(String(pieces[0].dropFirst(4)))
+        }
+        return names
     }
-#endif
 
-func comparedNames(in generated: String) -> [String]? {
-    guard let returnRange = generated.range(of: "return ") else {
-        return generated.isEmpty ? [] : nil
-    }
-    let remainder = generated[returnRange.upperBound...]
-    let line = remainder.prefix { $0 != "\n" }
-    let text = line.trimmingCharacters(in: .whitespaces)
-    if text == "true" {
-        return []
-    }
-    var names: [String] = []
-    for part in text.split(separator: "&&") {
-        let pieces = part.split(separator: " ").map(String.init)
-        guard pieces.count == 3, pieces[1] == "==",
-              pieces[0].hasPrefix("lhs."), pieces[2].hasPrefix("rhs."),
-              pieces[0].dropFirst(4) == pieces[2].dropFirst(4)
-        else { return nil }
-        names.append(String(pieces[0].dropFirst(4)))
-    }
-    return names
 }
-
