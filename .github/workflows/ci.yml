@@ -13,7 +13,8 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # A new push to master must finish. Only a newer pull request run cancels the previous one.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   release-tooling:
@@ -165,3 +166,19 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             COMPILER_INDEX_STORE_ENABLE=NO \
             ENABLE_MODULE_VERIFIER=NO
+
+  gate:
+    name: CI gate
+    if: always()
+    needs: [release-tooling, swiftlint, swift-linux, equality-gate, swift, ios]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require every CI job to succeed
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: |
+          if ! printf '%s\n' "$NEEDS_JSON" | jq -e 'length > 0 and all(.[]; .result == "success")' >/dev/null; then
+            echo "::error::One or more CI jobs did not succeed"
+            exit 1
+          fi
