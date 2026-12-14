@@ -24,6 +24,7 @@ REQUIRED_JOBS = {
     "Swift specs (Linux)",
     "SwiftLint",
     "Update-gate model",
+    "Lean proofs",
 }
 REMOTE = f"https://github.com/{REPOSITORY}.git"
 VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")

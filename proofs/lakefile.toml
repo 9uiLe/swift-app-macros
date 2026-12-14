@@ -1,0 +1,6 @@
+name = "AppMacrosProofs"
+version = "0.1.0"
+defaultTargets = ["AppMacros"]
+
+[[lean_lib]]
+name = "AppMacros"

@@ -109,7 +109,8 @@ credentials or network access.
 
 The [CI workflow](.github/workflows/ci.yml) runs on PRs and pushes to `master`.
 `Swift package checks`, `iOS Simulator build`, `Swift specs (Linux)`, `SwiftLint`,
-`Update-gate model`, and `Release tooling checks` all run. The macOS test suite and
+`Update-gate model`, `Lean proofs`, and `Release tooling checks` all run, and
+`CI gate` passes only when every one of them succeeded. The macOS test suite and
 the iOS Simulator compile run at the same time; neither replaces the other.
 This repository has treated `Swift package checks` and `Release tooling checks` as
 required. Add the other jobs to the required checks when a merge should wait for

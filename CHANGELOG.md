@@ -8,6 +8,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- [docs/problem.md](docs/problem.md) states the repeated-convention problem,
+  when a new macro belongs here, and when the rule belongs in SwiftLint.
+  [docs/proofs-ja.md](docs/proofs-ja.md) explains the Lean theorems in
+  everyday Japanese. The proofs live in `proofs/` and run as `Lean proofs`.
 - Machine-checked specs for expansion, diagnostics, and the SwiftUI update
   gate. `swift test` covers the Swift specs. `scripts/check-equality-gate.sh`
   checks the TLA+ model. Both run in CI. A plain-language guide is in

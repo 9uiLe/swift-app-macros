@@ -167,10 +167,47 @@ jobs:
             COMPILER_INDEX_STORE_ENABLE=NO \
             ENABLE_MODULE_VERIFIER=NO
 
+  lean-proofs:
+    name: Lean proofs
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Restore Lean
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: |
+            ~/.elan
+            proofs/.lake
+          key: lean-4.36.0-${{ hashFiles('proofs/lean-toolchain', 'proofs/lakefile.toml', 'proofs/**/*.lean', 'proofs/AppMacros.lean') }}
+          restore-keys: |
+            lean-4.36.0-
+
+      - name: Install elan
+        run: |
+          if [[ ! -x "${HOME}/.elan/bin/elan" ]]; then
+            curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          fi
+          echo "${HOME}/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Build proofs
+        working-directory: proofs
+        run: lake build
+
+      - name: Reject unfinished proofs
+        run: |
+          if grep -RInE --include='*.lean' -e '\bsorry\b' -e '\badmit\b' -e '\baxiom\b' proofs; then
+            echo "::error::Lean proofs must not use sorry, admit, or axiom"
+            exit 1
+          fi
+
   gate:
     name: CI gate
     if: always()
-    needs: [release-tooling, swiftlint, swift-linux, equality-gate, swift, ios]
+    needs: [release-tooling, swiftlint, swift-linux, equality-gate, swift, ios, lean-proofs]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
