@@ -12,11 +12,13 @@ public struct EquatableMacro: MemberMacro, ExtensionMacro {
         guard let declaration = declaration.as(StructDeclSyntax.self) else {
             return []
         }
-        let expansion = EquatableExpansionPlan(attribute: node, declaration: declaration)
-        guard expansion.isValid, expansion.placement == .member else {
+        switch ExpansionDecision.decideEquatable(ExpansionDecision.facts(attribute: node, declaration: declaration)) {
+        case .emit(let proof):
+            guard proof.placement == .member else { return [] }
+            return [proof.equalityFunction(for: declaration.name.trimmedDescription)]
+        case .refuse:
             return []
         }
-        return [expansion.equalityFunction(for: declaration.name.trimmedDescription)]
     }
 
     public static func expansion(
@@ -30,13 +32,15 @@ public struct EquatableMacro: MemberMacro, ExtensionMacro {
             context.diagnose(Diagnostic(node: Syntax(declaration), message: EquatableDiagnostic.onlyStruct))
             return []
         }
-        let expansion = EquatableExpansionPlan(attribute: node, declaration: declaration)
-        // Both macro roles run independently; emitting here avoids duplicate diagnostics.
-        expansion.diagnostics.forEach(context.diagnose)
-        guard expansion.isValid else {
+        // Both macro roles run independently; emitting diagnostics here avoids duplicates.
+        switch ExpansionDecision.decideEquatable(ExpansionDecision.facts(attribute: node, declaration: declaration)) {
+        case .emit(let proof):
+            proof.diagnostics.forEach(context.diagnose)
+            return try proof.extensions(for: type)
+        case .refuse(let refusal):
+            refusal.diagnostics.forEach(context.diagnose)
             return []
         }
-        return try expansion.extensions(for: type)
     }
 }
 

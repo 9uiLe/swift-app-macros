@@ -6,6 +6,27 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Machine-checked specs for expansion, diagnostics, and the SwiftUI update
+  gate. `swift test` covers the Swift specs. `scripts/check-equality-gate.sh`
+  checks the TLA+ model. Both run in CI. A plain-language guide is in
+  [docs/specs-ja.md](docs/specs-ja.md).
+
+### Changed
+
+- Internal equality planning is a closed decision: emit `==` only from an
+  accepted proof, fall back to an ordinary body when a parent input is unsafe
+  to compare, or refuse with diagnostics. No change to the Apple API.
+- Where SwiftUI is unavailable, `EquatableBodyView` is an empty protocol so
+  the `@AutoEquatableView` declaration still compiles. It does not gate
+  updates. iOS and macOS builds keep the SwiftUI view.
+- Publishing a release now also requires the `Swift specs (Linux)`,
+  `iOS Simulator build`, `SwiftLint`, and `Update-gate model` CI jobs to
+  succeed for that commit.
+- Swift functions live on a type as `static func`. A top-level free function
+  fails SwiftLint.
+
 ## [0.4.0] - 2026-10-04
 
 ### Added

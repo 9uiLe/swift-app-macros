@@ -3,7 +3,7 @@ import SwiftSyntax
 import SwiftSyntaxBuilder
 import SwiftSyntaxMacros
 
-enum EquatableDiagnostic: String, DiagnosticMessage {
+enum EquatableDiagnostic: String, DiagnosticMessage, CaseIterable {
     case onlyStruct
     case unsupportedPattern
     case conditionalStoredProperty

@@ -39,4 +39,11 @@
             host.equatableBody
         }
     }
+#else
+    /// Names the conformance `@AutoEquatableView` can attach where SwiftUI is absent.
+    ///
+    /// The view that installs `.equatable()` exists only when SwiftUI is available.
+    /// This placeholder keeps that macro's declaration compilable for expansion
+    /// tests. It does not gate updates.
+    public protocol EquatableBodyView {}
 #endif

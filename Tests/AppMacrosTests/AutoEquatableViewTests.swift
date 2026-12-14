@@ -1,63 +1,69 @@
 import AppMacros
 import SwiftSyntaxMacrosTestSupport
-import SwiftUI
 import Testing
 
-@AutoEquatableView
-private struct StaticTitle: View {
-    let title: String
-    @Environment(\.colorScheme) private var scheme
+#if canImport(SwiftUI)
+    import SwiftUI
 
-    var equatableBody: some View {
-        Text(title).foregroundStyle(scheme == .dark ? .white : .black)
+    @AutoEquatableView
+    private struct StaticTitle: View {
+        let title: String
+        @Environment(\.colorScheme) private var scheme
+
+        var equatableBody: some View {
+            Text(title).foregroundStyle(scheme == .dark ? .white : .black)
+        }
     }
-}
 
-@AutoEquatableView
-private struct ActionTitle: View {
-    let title: String
-    let action: () -> Void
+    @AutoEquatableView
+    private struct ActionTitle: View {
+        let title: String
+        let action: () -> Void
 
-    var equatableBody: some View {
-        Button(title, action: action)
+        var equatableBody: some View {
+            Button(title, action: action)
+        }
     }
-}
 
-@AutoEquatableView
-private struct BoundToggle: View {
-    @Binding var isOn: Bool
+    @AutoEquatableView
+    private struct BoundToggle: View {
+        @Binding var isOn: Bool
 
-    var equatableBody: some View {
-        Toggle("Updates", isOn: $isOn)
+        var equatableBody: some View {
+            Toggle("Updates", isOn: $isOn)
+        }
     }
-}
 
-@AutoEquatableView
-private struct ArbitraryContent<Content: View>: View {
-    @SkipEquatable let content: Content
+    @AutoEquatableView
+    private struct ArbitraryContent<Content: View>: View {
+        @SkipEquatable let content: Content
 
-    var equatableBody: some View {
-        content
+        var equatableBody: some View {
+            content
+        }
     }
-}
+
+    @Suite("AutoEquatableView runtime")
+    @MainActor
+    struct AutoEquatableViewRuntimeTests {
+        @Test
+        func `comparable inputs generate equality while Environment remains SwiftUI-managed`() {
+            #expect(StaticTitle(title: "A") == StaticTitle(title: "A"))
+            #expect(StaticTitle(title: "A") != StaticTitle(title: "B"))
+            _ = StaticTitle(title: "A").body
+        }
+
+        @Test
+        func `actions bindings and arbitrary content retain an ordinary View body`() {
+            _ = ActionTitle(title: "Save", action: {}).body
+            _ = BoundToggle(isOn: .constant(true)).body
+            _ = ArbitraryContent(content: Text("Child")).body
+        }
+    }
+#endif
 
 @Suite("AutoEquatableView")
-@MainActor
 struct AutoEquatableViewTests {
-    @Test
-    func `comparable inputs generate equality while Environment remains SwiftUI-managed`() {
-        #expect(StaticTitle(title: "A") == StaticTitle(title: "A"))
-        #expect(StaticTitle(title: "A") != StaticTitle(title: "B"))
-        _ = StaticTitle(title: "A").body
-    }
-
-    @Test
-    func `actions bindings and arbitrary content retain an ordinary View body`() {
-        _ = ActionTitle(title: "Save", action: {}).body
-        _ = BoundToggle(isOn: .constant(true)).body
-        _ = ArbitraryContent(content: Text("Child")).body
-    }
-
     @Test
     func `closure input avoids an equality boundary in expansion`() {
         #if canImport(AppMacrosMacros)

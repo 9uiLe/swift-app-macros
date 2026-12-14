@@ -17,7 +17,14 @@ OWNER = "9uiLe"
 REPOSITORY = f"{OWNER}/swift-app-macros"
 BRANCH = "master"
 WORKFLOW = ".github/workflows/ci.yml"
-REQUIRED_JOBS = {"Swift package checks", "Release tooling checks"}
+REQUIRED_JOBS = {
+    "Release tooling checks",
+    "Swift package checks",
+    "iOS Simulator build",
+    "Swift specs (Linux)",
+    "SwiftLint",
+    "Update-gate model",
+}
 REMOTE = f"https://github.com/{REPOSITORY}.git"
 VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
 RELEASE_HEADING = re.compile(r"^## \[([0-9]+\.[0-9]+\.[0-9]+)\] - (\d{4}-\d{2}-\d{2})$", re.M)
